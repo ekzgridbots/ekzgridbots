@@ -36,14 +36,15 @@ export function extractBusiness(input: ExtractInput): BusinessProfile {
   const text = htmlToText(input.html);
   const jsonLd = extractJsonLd(input.html);
 
-  const name =
-    jsonLd.name ||
-    extractOg(input.html, "og:site_name") ||
-    extractOg(input.html, "og:title") ||
-    placeNameFromGbpUrl(sourceUrl) ||
-    input.title ||
-    headingName(input.html) ||
-    hostAsName(sourceUrl);
+  const name = firstGoodName([
+    jsonLd.name,
+    extractOg(input.html, "og:site_name"),
+    placeNameFromGbpUrl(sourceUrl),
+    input.title,
+    extractOg(input.html, "og:title"),
+    headingName(input.html),
+    hostAsName(sourceUrl),
+  ]);
 
   const phone =
     firstPhone(jsonLd.telephone) ||
@@ -84,7 +85,7 @@ export function extractBusiness(input: ExtractInput): BusinessProfile {
     firstParagraph(text);
 
   return {
-    name: cleanName(name),
+    name,
     sourceUrl,
     sourceKind,
     phone,
@@ -318,15 +319,30 @@ function originOf(url: string): string {
   return new URL(url).origin;
 }
 
-function cleanName(name: string): string {
-  const parts = name.split(/\s*[|–-]\s*/).map((part) => part.trim()).filter(Boolean);
-  if (parts.length >= 2) {
-    const last = parts[parts.length - 1] ?? name;
-    if (last.length > 2 && last.length <= 40) {
-      return last;
-    }
+const JUNK_NAME =
+  /^(breadcrumb|breadcrumbs|home|contact|menu|nav|search|blog|faq|faqs|get in touch|get a free quote|contact us|about|about us)$/i;
+
+function firstGoodName(candidates: Array<string | null | undefined>): string {
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const cleaned = cleanName(candidate);
+    if (cleaned) return cleaned;
   }
-  return parts[0] || name.trim();
+  return "Business";
+}
+
+function cleanName(name: string): string | null {
+  const parts = name
+    .split(/\s*[|–]\s*/)
+    .map((part) => part.trim().replace(/^(contact|about)\s+/i, ""))
+    .filter((part) => part.length > 1 && !JUNK_NAME.test(part));
+
+  if (parts.length === 0) {
+    return null;
+  }
+
+  const branded = parts.find((part) => /security|clinic|dental|law|group|llc|inc/i.test(part));
+  return branded || parts[0] || null;
 }
 
 function clip(value: string, max: number): string {

@@ -28,6 +28,17 @@ describe("extractBusiness", () => {
     expect(profile.neverClaim.length).toBeGreaterThan(0);
   });
 
+  it("ignores breadcrumb chrome and contact taglines", () => {
+    const profile = extractBusiness({
+      url: "https://nationsecurity.com/contact",
+      html: `<html><head>
+        <title>Contact Nation Security | Get a Free Quote</title>
+        <meta property="og:site_name" content="Nation Security" />
+      </head><body><h1>Breadcrumb</h1><a href="tel:800-260-5615">800-260-5615</a></body></html>`,
+    });
+    expect(profile.name).toBe("Nation Security");
+  });
+
   it("uses the Maps place name when the page is a Google Business Profile", () => {
     const profile = extractBusiness({
       url: "https://www.google.com/maps/place/Nation+Security/@25.79,-80.35",
